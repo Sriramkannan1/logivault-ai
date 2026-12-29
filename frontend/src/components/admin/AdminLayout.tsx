@@ -1,6 +1,6 @@
 import { Outlet, Navigate } from 'react-router-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Box, Image, Settings, LogOut, Building } from 'lucide-react';
+import { LayoutDashboard, Box, Image, LogOut } from 'lucide-react';
 
 export default function AdminLayout() {
   const token = localStorage.getItem('adminToken');
@@ -29,10 +29,6 @@ export default function AdminLayout() {
             <LayoutDashboard size={20} />
             Dashboard
           </Link>
-          <Link to="/admin/company" className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.startsWith('/admin/company') ? 'bg-company-purple text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-company-dark'}`}>
-            <Building size={20} />
-            Company
-          </Link>
           <Link to="/admin/products" className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.startsWith('/admin/products') ? 'bg-company-purple text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-company-dark'}`}>
             <Box size={20} />
             Products
@@ -40,10 +36,6 @@ export default function AdminLayout() {
           <Link to="/admin/media" className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.startsWith('/admin/media') ? 'bg-company-purple text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-company-dark'}`}>
             <Image size={20} />
             Media Library
-          </Link>
-          <Link to="/admin/settings" className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors font-medium ${location.pathname.startsWith('/admin/settings') ? 'bg-company-purple text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-company-dark'}`}>
-            <Settings size={20} />
-            Settings
           </Link>
         </nav>
 

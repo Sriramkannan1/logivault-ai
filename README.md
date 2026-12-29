@@ -199,7 +199,7 @@ LogiVaultAI/
 The application reads its backend API endpoint from `frontend/.env`:
 
 ```env
-VITE_LOGIVAULT_API_URL=https://script.google.com/macros/s/AKfycbxSHCdofhr54s-Ny5m40X0Lle6q0V6nhtZckbevNduO2fNYt-Cm37dJtHrkbowbuveM/exec
+VITE_LOGIVAULT_API_URL=https://script.google.com/macros/s/AKfycby-dzuW2tBrdIIdNJIe9Jzbt0PnR8ESzLl1S4P-41rDshNrcw2NHmRiPrMp-hWMWqMv/exec
 ```
 
 This URL routes directly to your deployed Google Apps Script web service. All frontend queries (`getAllPublic`, `adminLogin`, `contactForm`, etc.) communicate seamlessly with this endpoint.

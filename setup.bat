@@ -45,7 +45,7 @@ if not exist "frontend\.env" (
         echo [OK] Created frontend/.env
     ) else (
         echo [INFO] Generating default frontend/.env...
-        echo VITE_LOGIVAULT_API_URL=https://script.google.com/macros/s/AKfycbxSHCdofhr54s-Ny5m40X0Lle6q0V6nhtZckbevNduO2fNYt-Cm37dJtHrkbowbuveM/exec > "frontend\.env"
+        echo VITE_LOGIVAULT_API_URL=https://script.google.com/macros/s/AKfycby-dzuW2tBrdIIdNJIe9Jzbt0PnR8ESzLl1S4P-41rDshNrcw2NHmRiPrMp-hWMWqMv/exec > "frontend\.env"
         echo [OK] Generated default frontend/.env
     )
 ) else (

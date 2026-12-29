@@ -35,18 +35,12 @@ function doGet(e) {
         return ResponseHelper.success(ProductAPI.getFeatured());
       case 'product':
         return ResponseHelper.success(ProductAPI.getBySlug(e.parameter.slug));
-        return ResponseHelper.success([]); // Placeholder
       case 'adminDashboard':
         if (!Auth.isValidSession(e.parameter.token)) return ResponseHelper.error("Unauthorized", 401);
         return ResponseHelper.success(DashboardAPI.getStats());
       case 'adminMedia':
         if (!Auth.isValidSession(e.parameter.token)) return ResponseHelper.error("Unauthorized", 401);
         return ResponseHelper.success(MediaAPI.getAll());
-      case 'getCompany':
-        return ResponseHelper.success(CompanyAPI.getPublic());
-      case 'adminCompany':
-        if (!Auth.isValidSession(e.parameter.token)) return ResponseHelper.error("Unauthorized", 401);
-        return ResponseHelper.success(CompanyAPI.getAll());
       default:
         return ResponseHelper.error("Unknown action", 400);
     }
@@ -86,9 +80,6 @@ function doPost(e) {
       case 'deleteMedia':
         if (!Auth.isValidSession(e.parameter.token)) return ResponseHelper.error("Unauthorized", 401);
         return ResponseHelper.success(MediaAPI.delete(payload.id, Auth.getEmail(e.parameter.token)));
-      case 'updateCompany':
-        if (!Auth.isValidSession(e.parameter.token)) return ResponseHelper.error("Unauthorized", 401);
-        return ResponseHelper.success(CompanyAPI.update(payload, Auth.getEmail(e.parameter.token)));
       case 'contact':
         return ResponseHelper.success(ContactAPI.send(payload));
       default:
@@ -168,14 +159,22 @@ const ProductAPI = {
     return this.parseSheetData(data);
   },
   getAllPublic: function() {
-    return this.getAll().filter(p => p.status === 'PUBLISHED' && p.visibility === 'PUBLIC');
+    return this.getAll().filter(p => {
+      const status = String(p.status || '').trim().toUpperCase();
+      const visibility = String(p.visibility || 'PUBLIC').trim().toUpperCase();
+      return status === 'PUBLISHED' && visibility === 'PUBLIC';
+    });
   },
   getFeatured: function() {
     return this.getAllPublic().filter(p => String(p.featured).toUpperCase() === 'TRUE');
   },
   getBySlug: function(slug) {
     const products = this.getAllPublic();
-    const product = products.find(p => p.slug === slug);
+    const target = String(slug || '').trim().toLowerCase();
+    const product = products.find(p => {
+      const pSlug = (p.slug || (p.name ? String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : '')).trim().toLowerCase();
+      return pSlug === target;
+    });
     if (!product) throw new Error("Product not found");
     return product;
   },
@@ -221,7 +220,7 @@ const ProductAPI = {
     throw new Error("Product not found");
   },
   formatRowForSheet: function(payload, headers) {
-    const jsonKeys = ['features', 'capabilities', 'useCases', 'industries', 'technologies', 'integrations', 'products', 'logo', 'hero', 'thumbnail', 'screenshots', 'diagrams'];
+    const jsonKeys = ['features', 'capabilities', 'useCases', 'integrations', 'products', 'logo', 'hero', 'thumbnail', 'screenshots', 'diagrams'];
     return headers.map(h => {
       let val = payload[h] !== undefined ? payload[h] : '';
       if (jsonKeys.includes(h) && typeof val === 'object') {
@@ -235,7 +234,7 @@ const ProductAPI = {
     const headers = data[0];
     const results = [];
     // List of keys that should be parsed as JSON
-    const jsonKeys = ['features', 'capabilities', 'useCases', 'industries', 'technologies', 'integrations', 'products', 'logo', 'hero', 'thumbnail', 'screenshots', 'diagrams'];
+    const jsonKeys = ['features', 'capabilities', 'useCases', 'integrations', 'products', 'logo', 'hero', 'thumbnail', 'screenshots', 'diagrams'];
     
     for (let i = 1; i < data.length; i++) {
       let obj = {};
@@ -368,67 +367,6 @@ const MediaAPI = {
 };
 
 // ============================================
-// 5.7 Company API
-// ============================================
-const CompanyAPI = {
-  getPublic: function() {
-    const data = this.getAll();
-    if (data.length === 0) return null;
-    const company = data[0];
-    
-    // Omit sensitive data if any
-    return company;
-  },
-
-  getAll: function() {
-    const sheet = SpreadsheetApp.openById(CONFIG.spreadsheetId).getSheetByName('Company');
-    if (!sheet) return [];
-    const data = sheet.getDataRange().getValues();
-    return ProductAPI.parseSheetData(data);
-  },
-
-  update: function(payload, adminEmail) {
-    const sheet = SpreadsheetApp.openById(CONFIG.spreadsheetId).getSheetByName('Company');
-    let data = sheet.getDataRange().getValues();
-    const headers = data[0];
-    
-    payload.updatedAt = new Date().toISOString();
-    
-    // Keys to serialize to JSON
-    const jsonKeys = ['founder', 'socialLinks', 'seo'];
-    
-    if (data.length > 1) {
-      // Update existing
-      const rowNum = 2; // Use the first row of data
-      headers.forEach((h, i) => {
-        if (payload[h] !== undefined) {
-          let val = payload[h];
-          if (jsonKeys.includes(h) && typeof val === 'object') {
-            val = JSON.stringify(val);
-          }
-          sheet.getRange(rowNum, i + 1).setValue(val);
-        }
-      });
-      Audit.log(adminEmail, 'UPDATE_COMPANY', 'Company', payload.id, null);
-      return this.getAll()[0];
-    } else {
-      // Insert new
-      if (!payload.id) payload.id = Utilities.getUuid();
-      const row = headers.map(h => {
-        let val = payload[h] !== undefined ? payload[h] : '';
-        if (jsonKeys.includes(h) && typeof val === 'object') {
-          return JSON.stringify(val);
-        }
-        return val;
-      });
-      sheet.appendRow(row);
-      Audit.log(adminEmail, 'CREATE_COMPANY', 'Company', payload.id, null);
-      return this.getAll()[0];
-    }
-  }
-};
-
-// ============================================
 // 6. Contact Handling
 // ============================================
 const ContactAPI = {
@@ -464,21 +402,15 @@ function setupDatabase() {
     [CONFIG.productsSheet]: [
       'id', 'slug', 'name', 'tagline', 'shortDescription', 'longDescription', 
       'category', 'status', 'visibility', 'featured', 'displayOrder', 
-      'logoUrl', 'heroImageUrl', 'thumbnailUrl', 'problemStatement', 'solution', 
-      'howItWorks', 'features', 'capabilities', 'useCases', 'industries', 
-      'technologies', 'integrations', 'websiteUrl', 'documentationUrl', 
+      'logoUrl', 'heroImageUrl', 'thumbnailUrl', 'problemStatement', 
+      'howItWorks', 'features', 'capabilities', 'useCases', 
+      'integrations', 'websiteUrl', 'documentationUrl', 
       'githubUrl', 'demoUrl', 'seoTitle', 'seoDescription', 'createdAt', 'updatedAt'
     ],
-    'Categories': ['id', 'slug', 'name', 'description', 'displayOrder', 'active', 'createdAt', 'updatedAt'],
-    'Solutions': ['id', 'slug', 'name', 'shortDescription', 'description', 'icon', 'heroImage', 'products', 'useCases', 'displayOrder', 'active', 'createdAt', 'updatedAt'],
-    'Industries': ['id', 'slug', 'name', 'description', 'icon', 'products', 'useCases', 'displayOrder', 'active'],
-    'Resources': ['title', 'slug', 'description', 'content', 'type', 'coverImage', 'author', 'publishedAt', 'status', 'featured'],
     [CONFIG.adminsSheet]: ['email', 'passwordHash', 'role', 'active', 'createdAt', 'lastLogin'],
-    'Settings': ['key', 'value', 'updatedAt'],
     'ContactMessages': ['id', 'name', 'email', 'company', 'subject', 'message', 'createdAt', 'status'],
     'AuditLogs': ['id', 'adminEmail', 'action', 'entity', 'entityId', 'timestamp', 'metadata'],
-    'Media': ['id', 'name', 'mimeType', 'size', 'url', 'assetType', 'productId', 'driveFileId', 'folderId', 'width', 'height', 'uploadedBy', 'createdAt', 'updatedAt', 'status'],
-    'Company': ['id', 'name', 'shortDescription', 'description', 'founder', 'vision', 'mission', 'philosophy', 'email', 'socialLinks', 'seo', 'status', 'updatedAt']
+    'Media': ['id', 'name', 'mimeType', 'size', 'url', 'assetType', 'productId', 'driveFileId', 'folderId', 'width', 'height', 'uploadedBy', 'createdAt', 'updatedAt', 'status']
   };
 
   for (const [sheetName, headers] of Object.entries(schemas)) {
@@ -499,4 +431,14 @@ function setupDatabase() {
   if (defaultSheet && ss.getSheets().length > 1) {
     ss.deleteSheet(defaultSheet);
   }
+}
+
+/**
+ * Run this once in the Apps Script editor to trigger the OAuth consent
+ * prompt for Google Sheets + Google Drive permissions before deploying.
+ */
+function authorizePermissions() {
+  SpreadsheetApp.openById(CONFIG.spreadsheetId);
+  MediaAPI.getRootFolder();
+  return 'Authorized Sheets and Drive';
 }

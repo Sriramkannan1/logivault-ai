@@ -50,18 +50,15 @@ export const mediaService = {
     });
 
     const url = import.meta.env.VITE_LOGIVAULT_API_URL;
-    const response = await fetch(url, {
+    const response = await fetch(`${url}?action=uploadMedia&token=${encodeURIComponent(token)}`, {
       method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
-        action: 'uploadMedia',
-        token,
-        payload: {
-          name: file.name,
-          mimeType: file.type,
-          size: file.size,
-          data: base64Data,
-          ...metadata
-        }
+        name: file.name,
+        mimeType: file.type,
+        size: file.size,
+        data: base64Data,
+        ...metadata
       })
     });
     
@@ -79,13 +76,10 @@ export const mediaService = {
     }
 
     const url = import.meta.env.VITE_LOGIVAULT_API_URL;
-    const response = await fetch(url, {
+    const response = await fetch(`${url}?action=deleteMedia&token=${encodeURIComponent(token)}`, {
       method: 'POST',
-      body: JSON.stringify({
-        action: 'deleteMedia',
-        token,
-        payload: { id }
-      })
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ id })
     });
     
     const result = await response.json();

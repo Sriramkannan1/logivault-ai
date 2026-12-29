@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { normalizeProduct } from '../lib/productData';
+import { motion } from 'framer-motion';
+import { Box, ArrowRight, Sparkles, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { productService, getDirectImageUrl } from '../services/productService';
 import type { Product } from '../types/product';
-import { ArrowRight, Box, ExternalLink } from 'lucide-react';
 
 export default function ProductDetail() {
   const { slug } = useParams();
@@ -11,164 +12,202 @@ export default function ProductDetail() {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    const fetchProduct = async () => {
+    (async () => {
+      if (!slug) return;
       try {
-        const url = import.meta.env.VITE_LOGIVAULT_API_URL;
-        const response = await fetch(`${url}?action=product&slug=${slug}`);
-        const result = await response.json();
-        
-        if (result.status === 'success') {
-          setProduct(normalizeProduct(result.data));
-        } else {
-          setError(true);
-        }
-      } catch (e) {
+        const data = await productService.getProductBySlug(slug);
+        if (data) setProduct(data);
+        else setError(true);
+      } catch {
         setError(true);
       } finally {
         setLoading(false);
       }
-    };
-    
-    fetchProduct();
+    })();
   }, [slug]);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center pt-24 pb-24">
-        <div className="flex flex-col items-center gap-4">
-          <div className="text-company-purple font-display text-2xl tracking-tight">
-            LogivaultAI
-          </div>
-          <div className="flex gap-1.5">
-            <div className="w-2 h-2 rounded-full bg-company-purple/40 animate-pulse"></div>
-            <div className="w-2 h-2 rounded-full bg-company-purple/70 animate-pulse" style={{ animationDelay: '150ms' }}></div>
-            <div className="w-2 h-2 rounded-full bg-company-purple animate-pulse" style={{ animationDelay: '300ms' }}></div>
-          </div>
-        </div>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center pt-24 pb-24">
+        <div className="w-8 h-8 border-2 border-company-purple border-t-transparent rounded-full animate-spin mb-4" />
+        <div className="text-sm text-company-muted font-medium">Loading product intelligence...</div>
       </div>
     );
   }
 
   if (error || !product) {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center pt-24 pb-24 text-center max-w-lg mx-auto px-6">
+      <div className="min-h-[60vh] flex flex-col items-center justify-center pt-24 pb-24 text-center max-w-lg mx-auto px-6">
         <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-400 mb-6 border border-gray-100">
           <Box size={24} />
         </div>
-        <h1 className="text-2xl font-display text-company-dark mb-3">PRODUCT NOT FOUND</h1>
-        <p className="text-gray-500 mb-8 leading-relaxed">
-          {error 
-            ? "We couldn't load this product. Please try again later."
-            : "This product may have moved, been unpublished, or does not exist."}
+        <h1 className="text-2xl font-bold text-company-dark mb-3">Product Not Found</h1>
+        <p className="text-gray-500 mb-8 leading-relaxed text-sm">
+          The requested product may have moved, been unpublished, or is currently in development.
         </p>
-        <Link to="/products" className="inline-flex items-center gap-2 bg-company-dark text-white px-6 py-3 rounded-full text-sm font-medium hover:bg-black transition-colors">
-          Explore Products <ArrowRight size={16} />
+        <Link
+          to="/products"
+          className="inline-flex items-center gap-2 bg-company-purple text-white px-6 py-3 rounded-full text-sm font-medium hover:bg-company-indigo transition-colors"
+        >
+          Explore All Products <ArrowRight size={16} />
         </Link>
       </div>
     );
   }
 
+  const logoUrl = getDirectImageUrl(product.logoUrl || product.logo);
+  const heroUrl = product.hero ? getDirectImageUrl(product.hero.url || product.hero) : '';
+  const normalizeExternalUrl = (raw?: string) => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+  const websiteHref = normalizeExternalUrl(product.websiteUrl);
+  const docsHref = normalizeExternalUrl(product.documentationUrl);
+  const hasWebsite = Boolean(websiteHref);
+
   return (
-    <div className="animate-in fade-in duration-700">
-      {/* Product Hero */}
-      <section className="text-center pt-12 pb-24 max-w-4xl mx-auto px-6">
-        {product.logo && (
-          <div className="flex justify-center mb-6">
-            <img src={product.logo.url} alt={`${product.name} Logo`} className="h-16 object-contain" />
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className="max-w-5xl mx-auto pb-24"
+    >
+      {/* Hero Header */}
+      <motion.section
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        className="text-center pt-6 pb-16 max-w-3xl mx-auto px-6"
+      >
+        <div className="flex justify-center mb-6">
+          <div className="w-20 h-20 rounded-2xl bg-white border border-gray-200/80 shadow-md shadow-company-purple/5 flex items-center justify-center p-3.5 overflow-hidden">
+            {logoUrl ? (
+              <img
+                src={logoUrl}
+                alt={`${product.name} Logo`}
+                loading="lazy"
+                decoding="async"
+                className="max-h-full max-w-full object-contain"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  const fallback = e.currentTarget.parentElement?.querySelector('.fallback-detail-logo') as HTMLElement | null;
+                  if (fallback) fallback.style.display = 'flex';
+                }}
+              />
+            ) : null}
+            <div
+              className="fallback-detail-logo w-full h-full flex items-center justify-center font-display text-2xl text-company-purple font-bold"
+              style={{ display: logoUrl ? 'none' : 'flex' }}
+            >
+              {product.name ? product.name.charAt(0).toUpperCase() : 'P'}
+            </div>
           </div>
-        )}
-        
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-company-purple/20 bg-company-purple/5 text-company-purple text-xs font-medium uppercase tracking-wider mb-8">
-          {product.category}
         </div>
-        
-        <h1 className="text-5xl md:text-7xl font-display text-company-dark tracking-tight mb-6 leading-tight">
+
+        <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-company-purple/20 bg-company-purple/5 text-company-purple text-xs font-semibold uppercase tracking-wider mb-6">
+          <Sparkles size={13} /> {product.category || 'AI Platform'}
+        </div>
+
+        <h1 className="text-4xl sm:text-6xl font-display text-company-dark tracking-tight mb-4 leading-tight">
           {product.name}
         </h1>
-        
-        <p className="text-xl md:text-2xl text-company-purple font-medium mb-6">
-          {product.tagline}
-        </p>
-        
-        <p className="text-lg text-gray-500 mb-10 max-w-2xl mx-auto leading-relaxed">
+        {product.tagline && (
+          <p className="text-lg sm:text-xl text-company-purple font-medium mb-5">{product.tagline}</p>
+        )}
+        <p className="text-base sm:text-lg text-company-muted mb-10 max-w-2xl mx-auto leading-relaxed font-light">
           {product.shortDescription}
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-          {product.websiteUrl && (
-            <a 
-              href={product.websiteUrl} 
-              target="_blank" 
+          {hasWebsite && (
+            <a
+              href={websiteHref}
+              target="_blank"
               rel="noopener noreferrer"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-company-purple text-white px-8 py-3.5 rounded-full font-medium hover:bg-company-indigo transition-all shadow-lg shadow-company-purple/25 hover:shadow-company-purple/40 hover:-translate-y-0.5"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-company-purple text-white px-8 py-3.5 rounded-full font-medium hover:bg-company-indigo transition-all shadow-lg shadow-company-purple/20 hover:shadow-company-purple/40 hover:-translate-y-0.5 text-sm"
             >
-              Open {product.name} <ExternalLink size={18} />
+              Open {product.name} <ExternalLink size={16} />
             </a>
           )}
-          {product.documentationUrl && (
-            <a 
-              href={product.documentationUrl} 
-              target="_blank" 
+          {docsHref && (
+            <a
+              href={docsHref}
+              target="_blank"
               rel="noopener noreferrer"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white text-company-dark border border-gray-200 px-8 py-3.5 rounded-full font-medium hover:border-gray-300 hover:bg-gray-50 transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white text-company-dark border border-gray-200 px-7 py-3.5 rounded-full font-medium hover:border-company-purple/30 hover:bg-gray-50 transition-colors text-sm"
             >
               Documentation
             </a>
           )}
         </div>
 
-        {product.hero && (
-          <div className="mt-16 rounded-3xl overflow-hidden border border-gray-200 shadow-2xl shadow-company-purple/10 relative">
-            <div className="absolute inset-0 bg-gradient-to-t from-company-dark/20 to-transparent pointer-events-none"></div>
-            <img src={product.hero.url} alt={`${product.name} Interface`} className="w-full object-cover" />
-          </div>
+        {heroUrl && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.15, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-14 rounded-2xl overflow-hidden border border-gray-200 shadow-xl relative"
+          >
+            <img
+              src={heroUrl}
+              alt={`${product.name} Visual`}
+              className="w-full object-cover max-h-[460px]"
+              loading="lazy"
+              decoding="async"
+            />
+          </motion.div>
         )}
-      </section>
+      </motion.section>
 
-      {/* Problem & Solution */}
-      {(product.problemStatement || product.solution) && (
-        <section className="py-24 border-t border-gray-100">
-          <div className="grid md:grid-cols-2 gap-16 lg:gap-24">
-            {product.problemStatement && (
-              <div>
-                <div className="text-company-purple/50 font-display text-4xl mb-6">01</div>
-                <h2 className="text-sm font-semibold tracking-widest text-company-dark uppercase mb-4">The Problem</h2>
-                <div className="text-lg text-gray-500 leading-relaxed whitespace-pre-wrap">
-                  {product.problemStatement}
-                </div>
-              </div>
-            )}
-            
-            {product.solution && (
-              <div className="bg-gradient-to-br from-company-purple/[0.03] to-transparent p-8 md:p-12 rounded-3xl border border-company-purple/10">
-                <div className="text-company-purple font-display text-4xl mb-6">02</div>
-                <h2 className="text-sm font-semibold tracking-widest text-company-purple uppercase mb-4">The Solution</h2>
-                <div className="text-xl text-company-dark leading-relaxed font-medium whitespace-pre-wrap">
-                  {product.solution}
-                </div>
-              </div>
-            )}
+      {/* Overview */}
+      {product.longDescription && (
+        <section className="py-16 border-t border-gray-100 px-6">
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-2xl sm:text-3xl font-bold text-company-dark mb-4">Overview</h2>
+            <p className="text-base sm:text-lg text-gray-700 leading-relaxed whitespace-pre-wrap font-light">
+              {product.longDescription}
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* Problem */}
+      {product.problemStatement && (
+        <section className="py-16 border-t border-gray-100 px-6">
+          <div className="max-w-4xl mx-auto text-center">
+            <h2 className="text-2xl sm:text-3xl font-bold text-company-dark mb-4">The Problem</h2>
+            <div className="text-base sm:text-lg text-gray-700 leading-relaxed whitespace-pre-wrap font-light">
+              {product.problemStatement}
+            </div>
           </div>
         </section>
       )}
 
       {/* Capabilities */}
-      {product.capabilities?.length > 0 && (
-        <section className="py-24 border-t border-gray-100">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">Core Capabilities</h2>
-            <p className="text-gray-500">The foundational engines powering {product.name}.</p>
+      {product.capabilities && product.capabilities.length > 0 && (
+        <section className="py-16 border-t border-gray-100 px-6">
+          <div className="text-center mb-12">
+            <h2 className="text-2xl sm:text-3xl font-bold text-company-dark mb-2">Core Capabilities</h2>
+            <p className="text-sm text-company-muted">The foundational engines powering {product.name}.</p>
           </div>
-          
           <div className="grid md:grid-cols-3 gap-6">
-            {product.capabilities.sort((a, b) => a.displayOrder - b.displayOrder).map((cap, i) => (
-              <div key={cap.id} className="bg-white p-8 rounded-2xl border border-gray-200 shadow-sm hover:shadow-md hover:border-company-purple/30 transition-all">
-                <div className="text-company-purple/30 font-display text-2xl mb-4">
-                  {String(i + 1).padStart(2, '0')}
+            {product.capabilities.map((cap, idx) => (
+              <motion.div
+                key={cap.id || idx}
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-30px' }}
+                transition={{ delay: idx * 0.06, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -4 }}
+                className="bg-white p-7 rounded-2xl border border-gray-200 shadow-sm hover:shadow-lg hover:shadow-company-purple/5 hover:border-company-purple/30 transition-all"
+              >
+                <div className="text-company-purple/40 font-display text-xl mb-3">
+                  {String(idx + 1).padStart(2, '0')}
                 </div>
-                <h3 className="text-xl font-semibold text-company-dark mb-3">{cap.title}</h3>
-                <p className="text-gray-500 leading-relaxed">{cap.description}</p>
-              </div>
+                <h3 className="text-base font-bold text-company-dark mb-2">{cap.title}</h3>
+                <p className="text-xs text-gray-500 leading-relaxed">{cap.description}</p>
+              </motion.div>
             ))}
           </div>
         </section>
@@ -176,36 +215,38 @@ export default function ProductDetail() {
 
       {/* How It Works */}
       {product.howItWorks && (
-        <section className="py-24 border-t border-gray-100">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">How It Works</h2>
-            <p className="text-gray-500">The underlying workflow sequence.</p>
+        <section className="py-16 border-t border-gray-100 px-6">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold text-company-dark mb-2">How It Works</h2>
+            <p className="text-sm text-company-muted">The underlying operational workflow.</p>
           </div>
-          <div className="max-w-3xl mx-auto bg-gray-50 p-8 md:p-12 rounded-3xl border border-gray-100">
-            <div className="text-lg text-gray-700 leading-relaxed whitespace-pre-wrap font-medium">
+          <div className="max-w-3xl mx-auto bg-gray-50 p-8 rounded-2xl border border-gray-200/80">
+            <div className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap font-medium">
               {product.howItWorks}
             </div>
           </div>
         </section>
       )}
 
-      {/* Features */}
-      {product.features?.length > 0 && (
-        <section className="py-24 border-t border-gray-100">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">Platform Features</h2>
-            <p className="text-gray-500">Intelligent tools designed for scale.</p>
+      {/* Platform Features */}
+      {product.features && product.features.length > 0 && (
+        <section className="py-16 border-t border-gray-100 px-6">
+          <div className="text-center mb-12">
+            <h2 className="text-2xl sm:text-3xl font-bold text-company-dark mb-2">Platform Features</h2>
+            <p className="text-sm text-company-muted">Intelligent tooling built for precision execution.</p>
           </div>
-          
-          <div className="max-w-4xl mx-auto">
-            {product.features.sort((a, b) => a.displayOrder - b.displayOrder).map((feature, i) => (
-              <div key={feature.id} className="flex gap-6 md:gap-12 py-8 border-b border-gray-100 last:border-0 group">
-                <div className="text-company-purple font-display text-xl md:text-2xl pt-1 opacity-50 group-hover:opacity-100 transition-opacity">
-                  {String(i + 1).padStart(2, '0')}
+          <div className="max-w-3xl mx-auto space-y-4">
+            {product.features.map((feat, idx) => (
+              <div
+                key={feat.id || idx}
+                className="p-5 rounded-xl border border-gray-100 bg-white flex items-start gap-4 hover:border-company-purple/20 transition-colors"
+              >
+                <div className="text-company-purple pt-0.5 shrink-0">
+                  <CheckCircle2 size={18} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-semibold text-company-dark mb-2">{feature.title}</h3>
-                  <p className="text-gray-500 leading-relaxed">{feature.description}</p>
+                  <h3 className="text-sm font-bold text-company-dark mb-1">{feat.title}</h3>
+                  <p className="text-xs text-gray-500 leading-relaxed">{feat.description}</p>
                 </div>
               </div>
             ))}
@@ -214,121 +255,59 @@ export default function ProductDetail() {
       )}
 
       {/* Use Cases */}
-      {product.useCases?.length > 0 && (
-        <section className="py-24 border-t border-gray-100">
-          <div className="mb-16">
-            <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">Use Cases</h2>
-            <p className="text-gray-500">How {product.name} creates value in practice.</p>
+      {product.useCases && product.useCases.length > 0 && (
+        <section className="py-16 border-t border-gray-100 px-6">
+          <div className="text-center mb-12">
+            <h2 className="text-2xl sm:text-3xl font-bold text-company-dark mb-2">Use Cases</h2>
+            <p className="text-sm text-company-muted">How {product.name} creates value in practice.</p>
           </div>
-          
-          <div className="grid md:grid-cols-2 gap-8">
-            {product.useCases.sort((a, b) => a.displayOrder - b.displayOrder).map((uc, i) => (
-              <div key={uc.id} className="bg-gray-50/50 p-8 rounded-3xl border border-gray-200/60">
-                <div className="text-company-purple/50 font-display text-xl mb-4">
-                  {String(i + 1).padStart(2, '0')}
-                </div>
-                <h3 className="text-xl font-semibold text-company-dark mb-3 uppercase tracking-wide text-sm">{uc.title}</h3>
-                <p className="text-gray-500 leading-relaxed mb-6">{uc.description}</p>
-                
-                <div className="grid grid-cols-2 gap-4 pt-6 border-t border-gray-200">
-                  <div>
-                    <div className="text-xs font-semibold text-company-dark uppercase tracking-wider mb-1">For</div>
-                    <div className="text-sm text-company-purple font-medium">{uc.audience}</div>
+          <div className="grid md:grid-cols-2 gap-6">
+            {product.useCases.map((uc, idx) => (
+              <div key={uc.id || idx} className="bg-gray-50/50 p-6 rounded-2xl border border-gray-200/70">
+                <h3 className="text-sm font-bold text-company-dark mb-2">{uc.title}</h3>
+                <p className="text-xs text-gray-500 leading-relaxed mb-4">{uc.description}</p>
+                {(uc.audience || uc.outcome) && (
+                  <div className="grid grid-cols-2 gap-3 pt-3 border-t border-gray-200/80 text-xs">
+                    {uc.audience && (
+                      <div>
+                        <span className="font-semibold text-gray-400 block text-[10px] uppercase">Target Audience</span>
+                        <span className="text-company-purple font-medium">{uc.audience}</span>
+                      </div>
+                    )}
+                    {uc.outcome && (
+                      <div>
+                        <span className="font-semibold text-gray-400 block text-[10px] uppercase">Expected Outcome</span>
+                        <span className="text-green-700 font-medium">{uc.outcome}</span>
+                      </div>
+                    )}
                   </div>
-                  <div>
-                    <div className="text-xs font-semibold text-company-dark uppercase tracking-wider mb-1">Outcome</div>
-                    <div className="text-sm text-green-600 font-medium">{uc.outcome}</div>
-                  </div>
-                </div>
+                )}
               </div>
             ))}
           </div>
         </section>
       )}
 
-      {/* Technologies */}
-      {product.technologies?.length > 0 && (
-        <section className="py-24 border-t border-gray-100">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">Technology Stack</h2>
-          </div>
-          
-          <div className="flex flex-wrap justify-center gap-3 max-w-3xl mx-auto">
-            {product.technologies.map((tech) => (
-              <div key={tech.id} className="inline-flex flex-col items-center justify-center px-6 py-4 rounded-xl border border-gray-200 bg-white shadow-sm">
-                <span className="text-xs font-medium text-company-purple uppercase tracking-wider mb-1">{tech.category}</span>
-                <span className="text-company-dark font-medium">{tech.name}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Screenshots and Diagrams */}
-      {(product.screenshots?.length || product.diagrams?.length) ? (
-        <section className="py-24 border-t border-gray-100 bg-gray-50/50">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="text-center mb-16">
-              <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">Inside {product.name}</h2>
-            </div>
-            
-            <div className="grid md:grid-cols-2 gap-8">
-              {product.screenshots?.map((screenshot, i) => (
-                <div key={i} className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm bg-white">
-                  <img src={screenshot.url} alt="Screenshot" className="w-full h-auto object-contain" />
-                </div>
-              ))}
-              {product.diagrams?.map((diagram, i) => (
-                <div key={i} className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm bg-white p-4">
-                  <img src={diagram.url} alt="Architecture Diagram" className="w-full h-auto object-contain" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
-
-      {/* Benefits */}
-      {product.benefits?.length > 0 && (
-        <section className="py-24 border-t border-gray-100">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">Outcomes</h2>
-          </div>
-          
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {product.benefits.sort((a, b) => a.displayOrder - b.displayOrder).map((benefit) => (
-              <div key={benefit.id} className="bg-company-dark text-white p-8 rounded-3xl relative overflow-hidden group">
-                <div className="absolute -inset-0.5 bg-gradient-to-br from-company-purple/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity blur-xl z-0 pointer-events-none"></div>
-                <div className="relative z-10">
-                  <h3 className="text-xl font-semibold mb-3">{benefit.title}</h3>
-                  <p className="text-gray-400 text-sm leading-relaxed">{benefit.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Final CTA */}
-      <section className="py-32 text-center border-t border-gray-100 bg-gradient-to-b from-transparent to-company-purple/[0.02]">
-        <h2 className="text-4xl font-display text-company-dark tracking-tight mb-8">
-          Ready to build with {product.name}?
+      {/* Bottom CTA */}
+      <section className="py-20 text-center border-t border-gray-100 mt-12 bg-gradient-to-b from-transparent to-company-purple/[0.02] rounded-3xl">
+        <h2 className="text-3xl font-display text-company-dark tracking-tight mb-4">
+          Ready to experience {product.name}?
         </h2>
-        {product.websiteUrl ? (
-          <a 
-            href={product.websiteUrl} 
-            target="_blank" 
+        {hasWebsite ? (
+          <a
+            href={websiteHref}
+            target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 bg-company-purple text-white px-8 py-4 rounded-full font-medium hover:bg-company-indigo transition-all shadow-xl shadow-company-purple/20 hover:shadow-company-purple/40 hover:-translate-y-1 text-lg"
+            className="inline-flex items-center justify-center gap-2 bg-company-purple text-white px-8 py-3.5 rounded-full font-semibold hover:bg-company-indigo transition-all shadow-lg shadow-company-purple/20 hover:-translate-y-0.5 text-sm"
           >
-            Start using {product.name} <ArrowRight size={20} />
+            Launch {product.name} <ArrowRight size={16} />
           </a>
         ) : (
-          <div className="inline-flex items-center justify-center gap-2 bg-gray-100 text-gray-500 px-8 py-4 rounded-full font-medium text-lg">
-            Coming Soon
+          <div className="inline-flex items-center gap-2 bg-gray-100 text-gray-500 px-6 py-2.5 rounded-full text-xs font-medium">
+            Product Platform in Active Deployment
           </div>
         )}
       </section>
-    </div>
+    </motion.div>
   );
 }

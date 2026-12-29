@@ -62,16 +62,14 @@ export interface Product {
   displayOrder: number;
 
   problemStatement: string;
-  solution: string;
+  solution?: string;
   howItWorks: string;
+  logoUrl?: string;
 
   features: ProductFeature[];
   capabilities: ProductCapability[];
   useCases: ProductUseCase[];
-  industries: ProductIndustry[];
-  technologies: ProductTechnology[];
   integrations: ProductIntegration[];
-  benefits: ProductBenefit[];
 
   logo?: import('./media').MediaReference;
   hero?: import('./media').MediaReference;

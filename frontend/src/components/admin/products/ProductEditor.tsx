@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save, Eye, Layout, Type, List, Briefcase, Cpu, Link as LinkIcon, Star, Layers, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Save, Eye, Layout, Type, List, Briefcase, Link as LinkIcon, Layers, Image as ImageIcon, FileJson } from 'lucide-react';
 import FeatureEditor from './editors/FeatureEditor';
 import CapabilityEditor from './editors/CapabilityEditor';
 import UseCaseEditor from './editors/UseCaseEditor';
-import IndustrySelector from './editors/IndustrySelector';
-import TechnologyEditor from './editors/TechnologyEditor';
 import IntegrationEditor from './editors/IntegrationEditor';
-import BenefitEditor from './editors/BenefitEditor';
+import JsonImportPanel from './editors/JsonImportPanel';
 import MediaSelector from '../media/MediaSelector';
 import { normalizeProduct } from '../../../lib/productData';
 
@@ -15,15 +13,17 @@ export default function ProductEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const isNew = id === 'new';
+  const [savedId, setSavedId] = useState<string | null>(isNew ? null : id || null);
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   
   const [formData, setFormData] = useState<any>({
     name: '', slug: '', tagline: '', shortDescription: '', longDescription: '',
-    category: '', status: 'DRAFT', visibility: 'PRIVATE', featured: false,
-    problemStatement: '', solution: '', howItWorks: '',
-    features: [], useCases: [], capabilities: [], technologies: []
+    category: '', websiteUrl: '', documentationUrl: '',
+    status: 'DRAFT', visibility: 'PRIVATE', featured: false,
+    problemStatement: '', howItWorks: '',
+    features: [], useCases: [], capabilities: [], integrations: []
   });
 
   useEffect(() => {
@@ -51,43 +51,65 @@ export default function ProductEditor() {
     setFormData((prev: any) => ({ ...prev, [field]: value }));
   };
 
-  const handleSave = async () => {
-    // Validation
-    if (!formData.name) return alert('Product Name is required.');
-    
-    // Validate arrays
-    const invalidFeature = formData.features.find((f: any) => !f.title || !f.description);
-    if (invalidFeature) return alert('All Features must have a title and description.');
-    
-    const invalidUseCase = formData.useCases.find((u: any) => !u.title || !u.description);
-    if (invalidUseCase) return alert('All Use Cases must have a title and description.');
-    
-    const invalidTech = formData.technologies.find((t: any) => !t.name);
-    if (invalidTech) return alert('All Technologies must have a name.');
-
+  const savePayload = async (payload: any, silent = false) => {
     setSaving(true);
     try {
       const url = import.meta.env.VITE_LOGIVAULT_API_URL;
       const token = localStorage.getItem('adminToken');
-      const action = isNew ? 'createProduct' : 'updateProduct';
-      
+      const action = !savedId ? 'createProduct' : 'updateProduct';
+      const bodyPayload = !savedId ? { ...payload, id: undefined } : { ...payload, id: savedId };
+
       const res = await fetch(`${url}?action=${action}&token=${token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(bodyPayload),
       });
       const result = await res.json();
       if (result.status === 'success') {
-        if (isNew) navigate(`/admin/products/${result.data.id}/edit`);
-        alert('Saved successfully!');
+        if (!savedId && result.data?.id) {
+          setSavedId(result.data.id);
+          setFormData((prev: any) => ({ ...prev, id: result.data.id }));
+          navigate(`/admin/products/${result.data.id}/edit`, { replace: true });
+        }
+        if (!silent) alert('Saved successfully!');
       } else {
-        alert('Error: ' + result.message);
+        throw new Error(result.message || 'Save failed');
       }
     } catch (e: any) {
-      alert('Connection Error: ' + e.message);
+      if (!silent) alert('Error: ' + e.message);
+      throw e;
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async () => {
+    if (!formData.name) return alert('Product Name is required.');
+
+    const invalidFeature = (formData.features || []).find((f: any) => !f.title || !f.description);
+    if (invalidFeature) return alert('All Features must have a title and description.');
+
+    const invalidUseCase = (formData.useCases || []).find((u: any) => !u.title || !u.description);
+    if (invalidUseCase) return alert('All Use Cases must have a title and description.');
+
+    await savePayload(formData);
+  };
+
+  const handleApplyJson = async (parsed: any) => {
+    setFormData(parsed);
+    if (parsed.name) {
+      await savePayload(parsed, true);
+    }
+  };
+
+  const handleMediaLinked = (updates: Record<string, any>) => {
+    setFormData((prev: any) => {
+      const next = { ...prev, ...updates };
+      if (next.id && next.name) {
+        savePayload(next, true).catch(() => {});
+      }
+      return next;
+    });
   };
 
   if (loading) return <div className="p-12 text-center">Loading...</div>;
@@ -127,10 +149,8 @@ export default function ProductEditor() {
           <TabButton id="features" label="Features" icon={List} active={activeTab} setActive={setActiveTab} />
           <TabButton id="capabilities" label="Capabilities" icon={Layers} active={activeTab} setActive={setActiveTab} />
           <TabButton id="usecases" label="Use Cases" icon={Briefcase} active={activeTab} setActive={setActiveTab} />
-          <TabButton id="industries" label="Industries" icon={Briefcase} active={activeTab} setActive={setActiveTab} />
-          <TabButton id="tech" label="Technology" icon={Cpu} active={activeTab} setActive={setActiveTab} />
           <TabButton id="integrations" label="Integrations" icon={LinkIcon} active={activeTab} setActive={setActiveTab} />
-          <TabButton id="benefits" label="Benefits" icon={Star} active={activeTab} setActive={setActiveTab} />
+          <TabButton id="json-import" label="JSON Import" icon={FileJson} active={activeTab} setActive={setActiveTab} />
         </div>
 
         <div className="flex-1 bg-white rounded-xl border border-gray-200 p-8 shadow-sm">
@@ -149,12 +169,33 @@ export default function ProductEditor() {
               
               <div>
                 <label className="block text-sm font-medium text-company-dark mb-1.5">Tagline</label>
-                <input type="text" value={formData.tagline} onChange={e => handleChange('tagline', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none" />
+                <input type="text" value={formData.tagline || ''} onChange={e => handleChange('tagline', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-company-dark mb-1.5">Category</label>
+                  <input type="text" value={formData.category || ''} onChange={e => handleChange('category', e.target.value)} placeholder="e.g. Local AI & Fine-Tuning" className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-company-dark mb-1.5">Project Website URL</label>
+                  <input type="url" value={formData.websiteUrl || ''} onChange={e => handleChange('websiteUrl', e.target.value)} placeholder="https://..." className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-company-dark mb-1.5">Documentation URL</label>
+                <input type="url" value={formData.documentationUrl || ''} onChange={e => handleChange('documentationUrl', e.target.value)} placeholder="https://..." className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none" />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-company-dark mb-1.5">Short Description</label>
-                <textarea value={formData.shortDescription} onChange={e => handleChange('shortDescription', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none h-24 resize-none" />
+                <textarea value={formData.shortDescription || ''} onChange={e => handleChange('shortDescription', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none h-24 resize-none" />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-company-dark mb-1.5">Overview (Long Description)</label>
+                <textarea value={formData.longDescription || ''} onChange={e => handleChange('longDescription', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none h-32 resize-y" />
               </div>
 
               <div className="grid grid-cols-3 gap-6 pt-4 border-t border-gray-100">
@@ -223,10 +264,6 @@ export default function ProductEditor() {
                 <textarea value={formData.problemStatement} onChange={e => handleChange('problemStatement', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none h-32" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-company-dark mb-1.5">The Solution</label>
-                <textarea value={formData.solution} onChange={e => handleChange('solution', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none h-32" />
-              </div>
-              <div>
                 <label className="block text-sm font-medium text-company-dark mb-1.5">How It Works</label>
                 <textarea value={formData.howItWorks} onChange={e => handleChange('howItWorks', e.target.value)} className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:border-company-purple outline-none h-32" />
               </div>
@@ -236,10 +273,15 @@ export default function ProductEditor() {
           {activeTab === 'features' && <FeatureEditor items={formData.features || []} onChange={items => handleChange('features', items)} />}
           {activeTab === 'capabilities' && <CapabilityEditor items={formData.capabilities || []} onChange={items => handleChange('capabilities', items)} />}
           {activeTab === 'usecases' && <UseCaseEditor items={formData.useCases || []} onChange={items => handleChange('useCases', items)} />}
-          {activeTab === 'industries' && <IndustrySelector items={formData.industries || []} onChange={items => handleChange('industries', items)} />}
-          {activeTab === 'tech' && <TechnologyEditor items={formData.technologies || []} onChange={items => handleChange('technologies', items)} />}
           {activeTab === 'integrations' && <IntegrationEditor items={formData.integrations || []} onChange={items => handleChange('integrations', items)} />}
-          {activeTab === 'benefits' && <BenefitEditor items={formData.benefits || []} onChange={items => handleChange('benefits', items)} />}
+          {activeTab === 'json-import' && (
+            <JsonImportPanel
+              formData={formData}
+              onApplyJson={handleApplyJson}
+              onMediaLinked={handleMediaLinked}
+              onSwitchTab={setActiveTab}
+            />
+          )}
         </div>
       </div>
     </div>

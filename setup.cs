@@ -81,7 +81,7 @@ namespace LogiVaultAI.Launcher
                 }
                 else
                 {
-                    File.WriteAllText(envPath, "VITE_LOGIVAULT_API_URL=https://script.google.com/macros/s/AKfycbxSHCdofhr54s-Ny5m40X0Lle6q0V6nhtZckbevNduO2fNYt-Cm37dJtHrkbowbuveM/exec\n");
+                    File.WriteAllText(envPath, "VITE_LOGIVAULT_API_URL=https://script.google.com/macros/s/AKfycby-dzuW2tBrdIIdNJIe9Jzbt0PnR8ESzLl1S4P-41rDshNrcw2NHmRiPrMp-hWMWqMv/exec\n");
                     Console.ForegroundColor = ConsoleColor.Yellow;
                     Console.WriteLine("CREATED (default Google Apps Script URL set)");
                     Console.ResetColor();
