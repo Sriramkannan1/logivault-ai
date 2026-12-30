@@ -46,10 +46,7 @@ export function normalizeProduct(raw: any): Product {
             .replace(/(^-|-$)/g, '')
         : ''),
     shortDescription: raw.shortDescription || '',
-    websiteUrl: String(raw.websiteUrl || raw.website_url || raw.website || raw.projectUrl || '').trim(),
-    documentationUrl: String(
-      raw.documentationUrl || raw.documentation_url || raw.docsUrl || raw.documentation || ''
-    ).trim(),
+    websiteUrl: raw.websiteUrl || '',
     logoUrl: raw.logoUrl || (typeof raw.logo === 'string' ? raw.logo : raw.logo?.url) || '',
     featured: String(raw.featured).toLowerCase() === 'true',
     status: raw.status || 'PUBLISHED',

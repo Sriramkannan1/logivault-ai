@@ -118,37 +118,9 @@ export default function JsonImportPanel({
         throw new Error('JSON must be an object describing the product.');
       }
 
-      const resolvedWebsiteUrl = String(
-        source.websiteUrl ??
-          source.website_url ??
-          source.website ??
-          source.projectUrl ??
-          source.appUrl ??
-          source.liveUrl ??
-          source.links?.website ??
-          source.links?.url ??
-          formData.websiteUrl ??
-          ''
-      ).trim();
-
-      const resolvedDocumentationUrl = String(
-        source.documentationUrl ??
-          source.documentation_url ??
-          source.docsUrl ??
-          source.docs_url ??
-          source.documentation ??
-          source.docs ??
-          source.links?.documentation ??
-          source.links?.docs ??
-          formData.documentationUrl ??
-          ''
-      ).trim();
-
       const normalized: Record<string, any> = {
         ...formData,
         ...source,
-        websiteUrl: resolvedWebsiteUrl,
-        documentationUrl: resolvedDocumentationUrl,
         slug:
           source.slug ||
           (source.name
