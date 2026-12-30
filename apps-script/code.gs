@@ -244,9 +244,16 @@ const ProductAPI = {
     throw new Error("Product not found");
   },
   formatRowForSheet: function(payload, headers) {
+    const normalized = Object.assign({}, payload);
+    if (!normalized.websiteUrl) {
+      normalized.websiteUrl = payload.website_url || payload.website || payload.projectUrl || '';
+    }
+    if (!normalized.documentationUrl) {
+      normalized.documentationUrl = payload.documentation_url || payload.docsUrl || payload.documentation || '';
+    }
     const jsonKeys = ['features', 'capabilities', 'useCases', 'integrations', 'products', 'logo', 'hero', 'thumbnail', 'screenshots', 'diagrams'];
     return headers.map(h => {
-      let val = payload[h] !== undefined ? payload[h] : '';
+      let val = normalized[h] !== undefined ? normalized[h] : '';
       if (jsonKeys.includes(h) && typeof val === 'object') {
         return JSON.stringify(val);
       }
