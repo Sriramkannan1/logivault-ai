@@ -1,10 +1,26 @@
-import { Outlet, Navigate } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Outlet, Navigate, useNavigate } from 'react-router-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Box, Image, LogOut } from 'lucide-react';
 
 export default function AdminLayout() {
   const token = localStorage.getItem('adminToken');
   const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!token) return;
+    const url = import.meta.env.VITE_LOGIVAULT_API_URL;
+    fetch(`${url}?action=adminDashboard&token=${encodeURIComponent(token)}`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.code === 401 || String(res.message || '').toLowerCase().includes('unauthorized')) {
+          localStorage.removeItem('adminToken');
+          navigate('/admin/login', { replace: true });
+        }
+      })
+      .catch(() => {});
+  }, [token, navigate]);
 
   if (!token) {
     return <Navigate to="/admin/login" replace />;

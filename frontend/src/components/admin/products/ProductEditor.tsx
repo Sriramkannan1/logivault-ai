@@ -72,6 +72,10 @@ export default function ProductEditor() {
           navigate(`/admin/products/${result.data.id}/edit`, { replace: true });
         }
         if (!silent) alert('Saved successfully!');
+      } else if (result.code === 401 || String(result.message).toLowerCase().includes('unauthorized')) {
+        localStorage.removeItem('adminToken');
+        navigate('/admin/login', { replace: true });
+        throw new Error('Your admin session expired. Please sign in again.');
       } else {
         throw new Error(result.message || 'Save failed');
       }

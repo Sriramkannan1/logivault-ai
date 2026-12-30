@@ -108,13 +108,23 @@ const ResponseHelper = {
 // 4. Authentication
 // ============================================
 const Auth = {
+  _createSession: function(email) {
+    const token = Utilities.getUuid();
+    const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+    try {
+      CacheService.getScriptCache().put('session_' + token, email, 21600); // Max 6h in CacheService
+    } catch (e) {}
+    PropertiesService.getScriptProperties().setProperty(
+      'session_' + token,
+      JSON.stringify({ email: email, expiresAt: expiresAt })
+    );
+    return { token: token, email: email };
+  },
   login: function(email, password) {
     // Check against Script Properties (primary admin)
     if (CONFIG.adminEmail && CONFIG.adminPassword) {
       if (email === CONFIG.adminEmail && password === CONFIG.adminPassword) {
-        const token = Utilities.getUuid();
-        CacheService.getScriptCache().put('session_' + token, email, 3600 * 24); // 24 hour session
-        return { token: token, email: email };
+        return this._createSession(email);
       }
     }
     
@@ -126,9 +136,7 @@ const Auth = {
         for (let i = 1; i < data.length; i++) {
           let row = data[i];
           if (row[0] === email && row[1] === password) { // Should ideally use hash
-            const token = Utilities.getUuid();
-            CacheService.getScriptCache().put('session_' + token, email, 3600 * 24); 
-            return { token: token, email: email };
+            return this._createSession(email);
           }
         }
       }
@@ -139,12 +147,28 @@ const Auth = {
     throw new Error("Invalid credentials");
   },
   isValidSession: function(token) {
-    if (!token) return false;
-    return CacheService.getScriptCache().get('session_' + token) !== null;
+    return this.getEmail(token) !== null;
   },
   getEmail: function(token) {
     if (!token) return null;
-    return CacheService.getScriptCache().get('session_' + token);
+    const cached = CacheService.getScriptCache().get('session_' + token);
+    if (cached) return cached;
+
+    const raw = PropertiesService.getScriptProperties().getProperty('session_' + token);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.email && parsed.expiresAt > Date.now()) {
+        try {
+          CacheService.getScriptCache().put('session_' + token, parsed.email, 21600);
+        } catch (e) {}
+        return parsed.email;
+      }
+      PropertiesService.getScriptProperties().deleteProperty('session_' + token);
+    } catch (e) {
+      PropertiesService.getScriptProperties().deleteProperty('session_' + token);
+    }
+    return null;
   }
 };
 
